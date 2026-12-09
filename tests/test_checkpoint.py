@@ -14,7 +14,11 @@ from typing import Tuple
 from unittest.mock import MagicMock
 
 import torch
-from fvcore.common.checkpoint import Checkpointer, PeriodicCheckpointer
+from fvcore.common.checkpoint import (
+    _strip_prefix_if_present,
+    Checkpointer,
+    PeriodicCheckpointer,
+)
 from torch import nn
 
 
@@ -248,6 +252,75 @@ class TestCheckpointer(unittest.TestCase):
                 self.assertTrue(checkpoint["checkpointables"].get(key) is not None)
                 self.assertTrue(checkpoint["checkpointables"][key] == state_dict[key])
 
+    def _create_nested_module_model(self) -> nn.Module:
+        model = nn.Module()
+        nested = nn.Module()
+        model.add_module("module", nested)
+        for parent, version in ((nested, 21), (model, 11)):
+            leaf = nn.Module()
+            leaf.register_parameter("value", nn.Parameter(torch.zeros(1)))
+            leaf._version = version
+            parent.add_module("weight", leaf)
+        return model
+
+    def test_load_nested_module_prefix(self) -> None:
+        source = self._create_nested_module_model()
+        for tensor, value in zip(source.state_dict().values(), (100, 200)):
+            tensor.fill_(value)
+        reference = source.state_dict()
+        received_metadata = {}
+
+        def record_metadata(
+            state_dict: typing.Dict[str, torch.Tensor],
+            prefix: str,
+            local_metadata: typing.Dict[str, typing.Any],
+            *args: typing.Any,
+        ) -> None:
+            received_metadata[prefix] = local_metadata
+
+        for wrapped in (False, True):
+            with self.subTest(wrapped=wrapped):
+                target = self._create_nested_module_model()
+                received_metadata.clear()
+                for module in target.modules():
+                    module._register_load_state_dict_pre_hook(record_metadata)
+                state = (
+                    nn.DataParallel(source).state_dict()
+                    if wrapped
+                    else source.state_dict()
+                )
+                with TemporaryDirectory() as directory:
+                    path = os.path.join(directory, "checkpoint.pth")
+                    torch.save({"model": state}, path)
+                    Checkpointer(target).load(path)
+
+                loaded = target.state_dict()
+                for key, expected in reference.items():
+                    self.assertTrue(torch.equal(loaded[key], expected), key)
+                for name, expected_metadata in reference._metadata.items():
+                    prefix = name + "." if name else ""
+                    self.assertEqual(received_metadata[prefix], expected_metadata, name)
+
+    def test_strip_prefix_preserves_metadata(self) -> None:
+        model = self._create_nested_module_model()
+        reference = model.state_dict()
+        state = nn.DataParallel(model).state_dict()
+        parent_tensor = state["module.weight.value"]
+        nested_tensor = state["module.module.weight.value"]
+        metadata = state._metadata
+
+        _strip_prefix_if_present(state, "module.")
+
+        self.assertIs(state._metadata, metadata)
+        self.assertEqual(metadata, reference._metadata)
+        self.assertIs(state["weight.value"], parent_tensor)
+        self.assertIs(state["module.weight.value"], nested_tensor)
+
+    def test_strip_prefix_empty(self) -> None:
+        state = {}
+        _strip_prefix_if_present(state, "module.")
+        self.assertEqual(state, {})
+
     def test_load_reused_params(self) -> None:
         class Model(nn.Module):
             def __init__(self, has_y: bool) -> None:
@@ -288,7 +361,7 @@ class TestCheckpointer(unittest.TestCase):
                 os.path.join(f, "checkpoint_file.pth"),
             )
             fresh_checkpointer.load(fresh_checkpointer.get_checkpoint_file())
-            # pyre-fixme[6]: Incompatible parameter type: In call `torch._C._VariableFunctions.eq...
+            # pyre-fixme[6]: Incompatible parameter type in torch.eq.
             self.assertTrue(torch.equal(m1[0].weight, m2[0].weight))
 
 

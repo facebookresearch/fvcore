@@ -509,7 +509,7 @@ def get_unexpected_parameters_message(keys: List[str]) -> str:
 
 def _strip_prefix_if_present(state_dict: Dict[str, Any], prefix: str) -> None:
     """
-    Strip the prefix in metadata, if any.
+    Strip the prefix from state dict keys and metadata, if any.
     Args:
         state_dict (OrderedDict): a state-dict to be loaded to the model.
         prefix (str): prefix.
@@ -518,9 +518,9 @@ def _strip_prefix_if_present(state_dict: Dict[str, Any], prefix: str) -> None:
     if not all(len(key) == 0 or key.startswith(prefix) for key in keys):
         return
 
-    for key in keys:
-        newkey = key[len(prefix) :]
-        state_dict[newkey] = state_dict.pop(key)
+    # Remove all source keys first so stripped keys cannot overwrite them.
+    stripped = [(key[len(prefix) :], state_dict.pop(key)) for key in keys]
+    state_dict.update(stripped)
 
     # also strip the prefix in metadata, if any..
     try:
@@ -528,16 +528,13 @@ def _strip_prefix_if_present(state_dict: Dict[str, Any], prefix: str) -> None:
     except AttributeError:
         pass
     else:
-        for key in list(metadata.keys()):
-            # for the metadata dict, the key can be:
-            # '': for the DDP module, which we want to remove.
-            # 'module': for the actual model.
-            # 'module.xx.xx': for the rest.
-
-            if len(key) == 0:
-                continue
-            newkey = key[len(prefix) :]
-            metadata[newkey] = metadata.pop(key)
+        # Metadata has '': for the wrapper, 'module': for the actual model,
+        # and 'module.xx.xx': for its children.
+        metadata_keys = [key for key in metadata if len(key) > 0]
+        stripped_metadata = [
+            (key[len(prefix) :], metadata.pop(key)) for key in metadata_keys
+        ]
+        metadata.update(stripped_metadata)
 
 
 def _group_checkpoint_keys(keys: List[str]) -> Dict[str, List[str]]:
