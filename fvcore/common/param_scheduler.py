@@ -394,6 +394,8 @@ class CompositeParamScheduler(ParamScheduler):
             raise ValueError(
                 "There must be at least one scheduler in the composite scheduler"
             )
+        if len(interval_scaling) != len(schedulers):
+            raise ValueError("Expected one interval scaling mode per scheduler")
         if abs(sum(lengths) - 1.0) >= 1e-3:
             raise ValueError("The sum of all values in lengths must be 1")
         if sum(lengths) != 1.0:
