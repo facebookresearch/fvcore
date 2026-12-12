@@ -82,15 +82,19 @@ class TestCompositeScheduler(unittest.TestCase):
         with self.assertRaises(ValueError):
             CompositeParamScheduler(**bad_config)
 
-        # Bad value for composition_mode
+        # Invalid scaling mode
+        bad_config = copy.deepcopy(config)
         bad_config["interval_scaling"] = ["rescaled", "rescaleds"]
         with self.assertRaises(ValueError):
             CompositeParamScheduler(**bad_config)
 
-        # Wrong number composition modes
-        bad_config["interval_scaling"] = ["rescaled"]
-        with self.assertRaises(ValueError):
-            CompositeParamScheduler(**bad_config)
+    def test_scaling_count_must_match_schedulers(self):
+        for count in (1, 3):
+            with self.subTest(count=count):
+                config = self._get_valid_mixed_config()
+                config["interval_scaling"] = ["rescaled"] * count
+                with self.assertRaisesRegex(ValueError, "one interval scaling mode"):
+                    CompositeParamScheduler(**config)
 
     def test_long_scheduler(self):
         config = self._get_valid_long_config()
