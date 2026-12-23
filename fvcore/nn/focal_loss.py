@@ -6,6 +6,9 @@
 import torch
 from torch.nn import functional as F
 
+# PyTorch 2.16 removed torch.jit.script.
+_script = getattr(torch.jit, "script", lambda fn: fn)
+
 
 def sigmoid_focal_loss(
     inputs: torch.Tensor,
@@ -54,7 +57,7 @@ def sigmoid_focal_loss(
 
 # pyre-fixme[9]: sigmoid_focal_loss_jit has type `ScriptModule`; used as
 #  `ScriptFunction[..., typing.Any]`.
-sigmoid_focal_loss_jit: "torch.jit.ScriptModule" = torch.jit.script(sigmoid_focal_loss)
+sigmoid_focal_loss_jit: "torch.jit.ScriptModule" = _script(sigmoid_focal_loss)
 
 
 def sigmoid_focal_loss_star(
@@ -101,6 +104,6 @@ def sigmoid_focal_loss_star(
 
 # pyre-fixme[9]: sigmoid_focal_loss_star_jit has type `ScriptModule`; used as
 #  `ScriptFunction[..., typing.Any]`.
-sigmoid_focal_loss_star_jit: "torch.jit.ScriptModule" = torch.jit.script(
+sigmoid_focal_loss_star_jit: "torch.jit.ScriptModule" = _script(
     sigmoid_focal_loss_star
 )
