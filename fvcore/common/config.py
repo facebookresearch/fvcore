@@ -75,6 +75,10 @@ class CfgNode(_CfgNode):
                 with cls._open_cfg(filename) as f:
                     cfg = yaml.unsafe_load(f)
 
+        # an empty file, or one with only comments, loads as None
+        if cfg is None:
+            cfg = {}
+
         def merge_a_into_b(a: Dict[str, Any], b: Dict[str, Any]) -> None:
             # merge dict a into dict b. values in a will overwrite b.
             for k, v in a.items():

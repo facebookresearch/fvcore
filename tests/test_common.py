@@ -3,6 +3,8 @@
 # pyre-strict
 
 import math
+import os
+import tempfile
 import time
 import typing
 import unittest
@@ -209,6 +211,20 @@ class TestCfgNode(unittest.TestCase):
 
         # Resetting the same value should be safe:
         cfg.COMPUTED_1 = "computed1"
+
+
+class TestEmptyConfigFile(unittest.TestCase):
+    def test_empty_file_and_empty_base(self) -> None:
+        with tempfile.TemporaryDirectory() as dirname:
+            empty = os.path.join(dirname, "empty.yaml")
+            with open(empty, "w") as f:
+                f.write("# nothing here\n")
+            child = os.path.join(dirname, "child.yaml")
+            with open(child, "w") as f:
+                f.write("_BASE_: empty.yaml\nKEY1: 2\n")
+
+            self.assertEqual(CfgNode.load_yaml_with_base(empty), {})
+            self.assertEqual(CfgNode.load_yaml_with_base(child), {"KEY1": 2})
 
 
 class TestRegistry(unittest.TestCase):
