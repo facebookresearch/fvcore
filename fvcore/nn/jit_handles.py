@@ -242,7 +242,7 @@ def norm_flop_counter(affine_arg_index: int) -> Handle:
         # Inputs[0] contains the shape of the input.
         input_shape = get_shape(inputs[0])
         has_affine = get_shape(inputs[affine_arg_index]) is not None
-        assert 2 <= len(input_shape) <= 5, input_shape
+        assert len(input_shape) >= 2, input_shape
         # 5 is just a rough estimate
         flop = prod(input_shape) * (5 if has_affine else 4)
         return flop
