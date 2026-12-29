@@ -71,6 +71,30 @@ Toy examples are not enough. Below are the pretty-print results of 3 real-world 
 In addition, our approach is not limited to flop counting, but can collect other operator-level statistics during the execution of a model. For example, [recent research](https://arxiv.org/abs/2003.13678) shows that flop count is poorly correlated with GPU latency, and proposes to use “activation counts” or memory footprint as another metric. We have added `fvcore.nn.ActivationCountAnalysis` that is able to produce this metric as well.
 
 
+### Registering a custom operator handle
+
+`set_op_handle` looks up the operator name in the traced graph. Calling a Python
+function that returns a `Counter` inside `forward` does not add an operator to
+the trace. Register the function on the analysis instead. For example, to count
+one operation per element for ReLU:
+
+```python
+import torch
+from fvcore.nn import FlopCountAnalysis
+from fvcore.nn.jit_handles import elementwise_flop_counter
+
+model = torch.nn.ReLU()
+inputs = (torch.randn(2, 3),)
+analysis = FlopCountAnalysis(model, inputs)
+analysis.set_op_handle("aten::relu", elementwise_flop_counter(1))
+assert analysis.by_operator()["relu"] == 6
+```
+
+To find the name to register, inspect `torch.jit.trace(model, inputs).inlined_graph`.
+If a Python helper traces as several tensor operations, register handles for the
+operations you want to count. Each handle applies to all occurrences of that
+operator in the trace.
+
 ## Appendix: Mechanism & Limitations
 
 Here is briefly how the tool works:
