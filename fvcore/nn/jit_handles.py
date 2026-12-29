@@ -251,6 +251,13 @@ def norm_flop_counter(affine_arg_index: int) -> Handle:
 
 
 def batchnorm_flop_jit(inputs: List[Any], outputs: List[Any]) -> Number:
+    """Estimate batch normalization FLOPs per input element.
+
+    Training uses the normalization estimate of 5 FLOPs with affine
+    parameters or 4 without. In evaluation, the running statistics are
+    already available, so we count 2 FLOPs with affine parameters or
+    1 without. Multiply the per-element cost by the full input size.
+    """
     training = inputs[5].toIValue()
     assert isinstance(training, bool), "Signature of aten::batch_norm has changed!"
     if training:

@@ -881,6 +881,13 @@ class TestFlopCountHandles(unittest.TestCase):
         self.assertEqual(counter(*nodes), 16)
 
         nodes = self._count_function(
+            F.batch_norm,
+            (torch.rand(2, 2, 2, 2), vec, vec, None, None, True),
+            op_name,
+        )
+        self.assertEqual(counter(*nodes), 64)
+
+        nodes = self._count_function(
             # training=True
             F.batch_norm,
             (torch.rand(2, 2, 2, 2), vec, vec, vec, vec, True),
