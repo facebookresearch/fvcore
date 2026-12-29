@@ -126,6 +126,19 @@ def bmm_flop_jit(inputs: List[Any], outputs: List[Any]) -> Number:
     return flop
 
 
+def scaled_dot_product_attention_flop_jit(
+    inputs: List[Any], outputs: List[Any]
+) -> Number:
+    """Count the two dense matrix products in scaled dot product attention.
+
+    Use the output batch and query dimensions to account for broadcasting.
+    Excludes scaling, masking, softmax and dropout, even for fused kernels.
+    """
+    query, key = [get_shape(v) for v in inputs[:2]]
+    output = get_shape(outputs[0])
+    return prod(output[:-1]) * key[-2] * (query[-1] + output[-1])
+
+
 def conv_flop_count(
     x_shape: List[int],
     w_shape: List[int],
