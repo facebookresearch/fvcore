@@ -533,6 +533,21 @@ class TestTransforms(unittest.TestCase):
             with self.assertRaises((RuntimeError, AssertionError)):
                 result = transformer.apply_image(img)
 
+    def test_bicubic_scale_clips_uint8(self) -> None:
+        """
+        Test that bicubic overshoot saturates instead of wrapping around when
+        the result is converted back to uint8.
+        """
+        image = np.array([[0, 0, 255, 255]], dtype=np.uint8)
+        scale = T.ScaleTransform(1, 4, 1, 8, "bicubic")
+        resized = scale.apply_image(image.astype(np.float32))
+        # The float result overshoots [0, 255] next to the edge.
+        self.assertLess(resized.min(), 0)
+        self.assertGreater(resized.max(), 255)
+        result = scale.apply_image(image)
+        self.assertEqual(result.dtype, np.uint8)
+        np.testing.assert_array_equal(result, np.clip(np.rint(resized), 0, 255))
+
     def test_grid_sample_img_transform(self):
         """
         Test grid sampling tranformation.
