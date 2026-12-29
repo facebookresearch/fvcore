@@ -912,6 +912,27 @@ class TestFlopCountHandles(unittest.TestCase):
         )
         self.assertEqual(counter(*nodes), 2**4 * 4 * 4)
 
+    @unittest.skipUnless(
+        hasattr(F, "scaled_dot_product_attention"), "requires PyTorch 2.0"
+    )
+    def test_scaled_dot_product_attention(self):
+        class Attention(nn.Module):
+            def forward(self, q, k, v):
+                return F.scaled_dot_product_attention(q, k, v)
+
+        for batch in [(), (2,), (2, 3)]:
+            q = torch.rand(*batch, 4, 8)
+            k = torch.rand(*batch, 7, 8)
+            v = torch.rand(*batch, 7, 5)
+            flops = FlopCountAnalysis(Attention(), (q, k, v))
+            expected = q.numel() // 8 * 7 * (8 + 5)
+            self.assertEqual(flops.total(), expected)
+
+        # The batch size of the output includes broadcast dimensions.
+        q = torch.rand(1, 3, 4, 8)
+        flops = FlopCountAnalysis(Attention(), (q, k, v))
+        self.assertEqual(flops.total(), expected)
+
     def test_complicated_einsum(self):
         op_name = "aten::einsum"
         counter = _DEFAULT_SUPPORTED_OPS[op_name]

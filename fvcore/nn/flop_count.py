@@ -21,6 +21,7 @@ from .jit_handles import (
     linear_flop_jit,
     matmul_flop_jit,
     norm_flop_counter,
+    scaled_dot_product_attention_flop_jit,
 )
 
 
@@ -28,6 +29,7 @@ from .jit_handles import (
 _DEFAULT_SUPPORTED_OPS: Dict[str, Handle] = {
     "aten::addmm": addmm_flop_jit,
     "aten::bmm": bmm_flop_jit,
+    "aten::scaled_dot_product_attention": scaled_dot_product_attention_flop_jit,
     "aten::_convolution": conv_flop_jit,
     "aten::einsum": einsum_flop_jit,
     "aten::matmul": matmul_flop_jit,
