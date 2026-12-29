@@ -81,5 +81,7 @@ def to_numpy(
         # Need to specifically call round here, notice in pytroch the round
         # is half to even.
         # https://github.com/pytorch/pytorch/issues/16498
-        float_tensor = float_tensor.round().byte()
+        # Saturate to [0, 255]: interpolation such as bicubic can overshoot,
+        # and byte() would wrap the out-of-range values around.
+        float_tensor = float_tensor.round().clamp_(0, 255).byte()
     return float_tensor.numpy()
