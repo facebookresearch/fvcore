@@ -888,6 +888,13 @@ class TestFlopCountHandles(unittest.TestCase):
         )
         self.assertEqual(counter(*nodes), 80)
 
+    def test_high_rank_layer_norm(self):
+        x = torch.rand(2, 3, 2, 2, 4, 5)
+        for affine in (True, False):
+            norm = nn.LayerNorm((4, 5), elementwise_affine=affine)
+            flops = FlopCountAnalysis(norm, (x,))
+            self.assertEqual(flops.total(), x.numel() * (5 if affine else 4))
+
     def test_group_norm(self):
         op_name = "aten::group_norm"
         counter = _DEFAULT_SUPPORTED_OPS[op_name]
