@@ -126,6 +126,11 @@ def bmm_flop_jit(inputs: List[Any], outputs: List[Any]) -> Number:
     return flop
 
 
+def baddbmm_flop_jit(inputs: List[Any], outputs: List[Any]) -> Number:
+    """Count the batched matrix product, omitting the addition as in addmm."""
+    return bmm_flop_jit(inputs[1:3], outputs)
+
+
 def conv_flop_count(
     x_shape: List[int],
     w_shape: List[int],

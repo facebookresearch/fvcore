@@ -361,6 +361,7 @@ class JitModelAnalysis:
             kwargs[name] = handle
         for name, handle in kwargs.items():
             if handle is None:
+                self._op_handles.pop(name, None)
                 self._ignored_ops.add(name)
             else:
                 self._op_handles[name] = handle

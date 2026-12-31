@@ -149,6 +149,13 @@ class BMMNet(nn.Module):
         return x
 
 
+class BAddBMMNet(nn.Module):
+    def forward(
+        self, bias: torch.Tensor, x: torch.Tensor, y: torch.Tensor
+    ) -> torch.Tensor:
+        return torch.baddbmm(bias, x, y)
+
+
 class CustomNet(nn.Module):
     """
     A network with a fully connected layer followed by a sigmoid layer. This is
@@ -670,6 +677,18 @@ class TestFlopCountAnalysis(unittest.TestCase):
             gt_dict,
             "bmm operation nct,ncp->ntp failed to pass the flop count test.",
         )
+
+    def test_baddbmm(self) -> None:
+        x = torch.randn(2, 3, 5)
+        y = torch.randn(2, 5, 7)
+        for bias in (torch.randn(2, 3, 7), torch.randn(7)):
+            with self.subTest(bias_shape=bias.shape):
+                analysis = FlopCountAnalysis(BAddBMMNet(), (bias, x, y))
+                self.assertEqual(analysis.by_operator(), Counter(baddbmm=2 * 3 * 5 * 7))
+                self.assertNotIn("aten::baddbmm", analysis.unsupported_ops())
+                analysis.set_op_handle("aten::baddbmm", None)
+                self.assertEqual(analysis.total(), 0)
+                self.assertNotIn("aten::baddbmm", analysis.unsupported_ops())
 
     def test_einsum(self) -> None:
         """
