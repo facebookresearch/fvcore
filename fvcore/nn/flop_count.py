@@ -12,6 +12,7 @@ from torch import Tensor
 from .jit_analysis import JitModelAnalysis
 from .jit_handles import (
     addmm_flop_jit,
+    baddbmm_flop_jit,
     batchnorm_flop_jit,
     bmm_flop_jit,
     conv_flop_jit,
@@ -27,6 +28,7 @@ from .jit_handles import (
 # A dictionary that maps supported operations to their flop count jit handles.
 _DEFAULT_SUPPORTED_OPS: Dict[str, Handle] = {
     "aten::addmm": addmm_flop_jit,
+    "aten::baddbmm": baddbmm_flop_jit,
     "aten::bmm": bmm_flop_jit,
     "aten::_convolution": conv_flop_jit,
     "aten::einsum": einsum_flop_jit,
